@@ -13,6 +13,7 @@
 const mongoose = require("mongoose");
 const Product = require("../models/Product");
 const Order = require("../models/Order");
+const { protect } = require("../middleware/authMiddleware");
 
 // Custom error taaki sahi status code bhej sakein
 class OrderError extends Error {
@@ -120,5 +121,98 @@ const placeOrder = async (req, res) => {
   }
 };
 
-module.exports = { placeOrder };
+// GET /api/orders/my   (protected)
+const getMyOrders = async (req, res) => {
+  try {
+    const orders = await Order.find({ user: req.user._id }).sort({
+      createdAt: -1,
+    });
+    res.json(orders);
+  } catch (error) {
+    console.error("Get my orders error:", error.message);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+// GET /api/orders/:id   (protected, sirf owner ko)
+// Invoice page isi endpoint se data lega
+const getOrderById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(404).json({ message: "Order not found" });
+    }
+
+    // user bhi filter me hai, toh dusre ka order dikhega hi nahi
+    const order = await Order.findOne({ _id: id, user: req.user._id });
+    if (!order) {
+      return res.status(404).json({ message: "Order not found" });
+    }
+
+    res.json(order);
+  } catch (error) {
+    console.error("Get order error:", error.message);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+// PATCH /api/orders/:id/cancel   (protected)
+const cancelOrder = async (req, res) => {
+  const { id } = req.params;
+
+  if (!mongoose.isValidObjectId(id)) {
+    return res.status(404).json({ message: "Order not found" });
+  }
+
+  const session = await mongoose.startSession();
+
+  try {
+    let cancelledOrder;
+
+    await session.withTransaction(async () => {
+      // Atomic: status "Placed" ho tabhi "Cancelled" hoga
+      const order = await Order.findOneAndUpdate(
+        { _id: id, user: req.user._id, status: "Placed" },
+        { status: "Cancelled", cancelledAt: new Date() },
+        { returnDocument: "after", session }
+      );
+
+      if (!order) {
+        const existing = await Order.findOne({
+          _id: id,
+          user: req.user._id,
+        }).session(session);
+
+        throw new OrderError(
+          existing ? "Order is already cancelled" : "Order not found",
+          existing ? 409 : 404
+        );
+      }
+
+      // Har item ka stock wapas add karo
+      for (const item of order.items) {
+        await Product.updateOne(
+          { _id: item.product },
+          { $inc: { stock: item.qty } },
+          { session }
+        );
+      }
+
+      cancelledOrder = order;
+    });
+
+    res.json(cancelledOrder);
+  } catch (error) {
+    if (error instanceof OrderError) {
+      return res.status(error.statusCode).json({ message: error.message });
+    }
+    console.error("Cancel order error:", error.message);
+    res.status(500).json({ message: "Could not cancel order" });
+  } finally {
+    session.endSession();
+  }
+};
+
+module.exports = { placeOrder, getMyOrders, getOrderById, cancelOrder };
 
