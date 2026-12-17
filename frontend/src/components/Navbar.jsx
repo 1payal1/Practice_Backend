@@ -1,8 +1,10 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useCart } from "../context/CartContext";
 
 export default function Navbar() {
   const { user, isLoggedIn, logout } = useAuth();
+  const { totalItems } = useCart();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -13,7 +15,7 @@ export default function Navbar() {
   return (
     <nav style={{ display: "flex", gap: 16, padding: 12, alignItems: "center" }}>
       <Link to="/">Products</Link>
-      <Link to="/cart">Cart</Link>
+      <Link to="/cart">Cart({totalItems})</Link>
       <div style={{ marginLeft: "auto", display: "flex", gap: 16, alignItems: "center" }}>
         {isLoggedIn ? (
           <>

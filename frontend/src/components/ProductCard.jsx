@@ -1,5 +1,10 @@
-export default function ProductCard({ product, onAddToCart }) {
+export default function ProductCard({ product, inCartQty, onAddToCart }) {
   const outOfStock = product.stock === 0;
+  const maxReached = !outOfStock && inCartQty >= product.stock;
+
+  let label = "Add to Cart";
+  if (outOfStock) label = "Unavailable";
+  else if (maxReached) label = "Max quantity in cart";
 
   return (
     <div
@@ -25,8 +30,11 @@ export default function ProductCard({ product, onAddToCart }) {
       <small style={{ color: outOfStock ? "red" : "green" }}>
         {outOfStock ? "Out of stock" : `${product.stock} in stock`}
       </small>
-      <button disabled={outOfStock} onClick={() => onAddToCart(product)}>
-        {outOfStock ? "Unavailable" : "Add to Cart"}
+      <button
+        disabled={outOfStock || maxReached}
+        onClick={() => onAddToCart(product)}
+      >
+        {label}
       </button>
     </div>
   );

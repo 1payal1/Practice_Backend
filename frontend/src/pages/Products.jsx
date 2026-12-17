@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import api from "../api/axios";
 import ProductCard from "../components/ProductCard";
+import { useCart } from "../context/CartContext";
 
 export default function Products() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const { items, addToCart } = useCart();
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -21,11 +23,6 @@ export default function Products() {
     fetchProducts();
   }, []);
 
-  // Phase 9 me yahan cart ka asli logic aayega
-  const handleAddToCart = (product) => {
-    console.log("Add to cart:", product.name);
-  };
-
   if (loading) return <p style={{ padding: 16 }}>Loading products...</p>;
   if (error) return <p style={{ padding: 16, color: "red" }}>{error}</p>;
   if (products.length === 0) return <p style={{ padding: 16 }}>No products found</p>;
@@ -40,9 +37,17 @@ export default function Products() {
           gap: 16,
         }}
       >
-        {products.map((p) => (
-          <ProductCard key={p._id} product={p} onAddToCart={handleAddToCart} />
-        ))}
+        {products.map((p) => {
+          const inCart = items.find((i) => i.productId === p._id);
+          return (
+            <ProductCard
+              key={p._id}
+              product={p}
+              inCartQty={inCart ? inCart.qty : 0}
+              onAddToCart={addToCart}
+            />
+          );
+        })}
       </div>
     </div>
   );
