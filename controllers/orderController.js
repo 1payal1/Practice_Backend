@@ -69,7 +69,7 @@ const placeOrder = async (req, res) => {
         const product = await Product.findOneAndUpdate(
           { _id: productId, stock: { $gte: qty } },
           { $inc: { stock: -qty } },
-          { new: true, session }
+          { returnDocument: "after", session }
         );
 
         if (!product) {
@@ -94,6 +94,7 @@ const placeOrder = async (req, res) => {
       const [created] = await Order.create(
         [
           {
+            invoiceNumber: Order.generateInvoiceNumber(),
             user: req.user._id,
             items: orderItems,
             address,

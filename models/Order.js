@@ -1,6 +1,7 @@
 // fields: user (ref), items [{product, qty, price}], address, totalAmount, paymentMethod, status, createdAt
 
 const mongoose = require("mongoose");
+const crypto = require("crypto");
 
 const orderItemSchema = new mongoose.Schema(
   {
@@ -16,8 +17,15 @@ const orderItemSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const ORDER_STATUS = ["Placed", "Cancelled","Delivered"];
+
 const orderSchema = new mongoose.Schema(
   {
+    invoiceNumber: {
+      type: String,
+      required: true,
+      unique: true,
+    },
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -36,9 +44,20 @@ const orderSchema = new mongoose.Schema(
     },
     totalAmount: { type: Number, required: true },
     paymentMethod: { type: String, enum: ["COD"], default: "COD" },
-    status: { type: String, default: "Placed" },
+    status: { type: String, enum: ORDER_STATUS, default: "Placed" },
+    cancelledAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
+
+// "My Orders" query tez karne ke liye (user ke orders, newest first)
+orderSchema.index({ user: 1, createdAt: -1 });
+
+// Invoice number generator: INV-2026-A1B2C3D4
+orderSchema.statics.generateInvoiceNumber = function () {
+  const year = new Date().getFullYear();
+  const random = crypto.randomBytes(4).toString("hex").toUpperCase();
+  return `INV-${year}-${random}`;
+};
 
 module.exports = mongoose.model("Order", orderSchema);
