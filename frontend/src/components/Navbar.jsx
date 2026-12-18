@@ -1,4 +1,15 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
+import {
+  AppBar,
+  Toolbar,
+  Typography,
+  Button,
+  Badge,
+  IconButton,
+  Box,
+} from "@mui/material";
+import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
+import StorefrontIcon from "@mui/icons-material/Storefront";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 
@@ -13,23 +24,55 @@ export default function Navbar() {
   };
 
   return (
-    <nav style={{ display: "flex", gap: 16, padding: 12, alignItems: "center" }}>
-      <Link to="/">Products</Link>
-      <Link to="/cart">Cart({totalItems})</Link>
-      <Link to="/orders">My Orders</Link>
-      <div style={{ marginLeft: "auto", display: "flex", gap: 16, alignItems: "center" }}>
+    <AppBar position="sticky" elevation={0}>
+      <Toolbar sx={{ gap: 1 }}>
+        <Box
+          component={RouterLink}
+          to="/"
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            color: "inherit",
+            textDecoration: "none",
+            flexGrow: 1,
+          }}
+        >
+          <StorefrontIcon />
+          <Typography variant="h6" fontWeight={700}>
+            MyShop
+          </Typography>
+        </Box>
+
+        <IconButton component={RouterLink} to="/cart" color="inherit" aria-label="cart">
+          <Badge badgeContent={totalItems} color="secondary" showZero>
+            <ShoppingCartIcon />
+          </Badge>
+        </IconButton>
+
         {isLoggedIn ? (
           <>
-            <span>Hi, {user.name}</span>
-            <button onClick={handleLogout}>Logout</button>
+            <Button color="inherit" component={RouterLink} to="/orders">
+              My Orders
+            </Button>
+            <Typography sx={{ display: { xs: "none", sm: "block" } }}>
+              Hi, {user.name}
+            </Typography>
+            <Button color="inherit" variant="outlined" onClick={handleLogout}>
+              Logout
+            </Button>
           </>
         ) : (
           <>
-            <Link to="/login">Login</Link>
-            <Link to="/signup">Signup</Link>
+            <Button color="inherit" component={RouterLink} to="/login">
+              Login
+            </Button>
+            <Button variant="contained" color="secondary" component={RouterLink} to="/signup">
+              Signup
+            </Button>
           </>
         )}
-      </div>
-    </nav>
+      </Toolbar>
+    </AppBar>
   );
 }

@@ -1,12 +1,25 @@
 import { useEffect, useState } from "react";
+import { Container, Typography, Box, Skeleton, Alert, Snackbar } from "@mui/material";
 import api from "../api/axios";
 import ProductCard from "../components/ProductCard";
 import { useCart } from "../context/CartContext";
+
+const gridSx = {
+  display: "grid",
+  gap: 3,
+  gridTemplateColumns: {
+    xs: "1fr",
+    sm: "repeat(2, 1fr)",
+    md: "repeat(3, 1fr)",
+    lg: "repeat(4, 1fr)",
+  },
+};
 
 export default function Products() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [addedName, setAddedName] = useState("");
   const { items, addToCart } = useCart();
 
   useEffect(() => {
@@ -23,32 +36,57 @@ export default function Products() {
     fetchProducts();
   }, []);
 
-  if (loading) return <p style={{ padding: 16 }}>Loading products...</p>;
-  if (error) return <p style={{ padding: 16, color: "red" }}>{error}</p>;
-  if (products.length === 0) return <p style={{ padding: 16 }}>No products found</p>;
+  const handleAdd = (product) => {
+    addToCart(product);
+    setAddedName(product.name);
+  };
 
   return (
-    <div style={{ padding: 16 }}>
-      <h2>Products</h2>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
-          gap: 16,
-        }}
+    <Container maxWidth="lg" sx={{ py: 4 }}>
+      <Typography variant="h4" gutterBottom>
+        Products
+      </Typography>
+
+      {error && <Alert severity="error">{error}</Alert>}
+
+      {loading && (
+        <Box sx={gridSx}>
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Skeleton key={i} variant="rounded" height={340} />
+          ))}
+        </Box>
+      )}
+
+      {!loading && !error && products.length === 0 && (
+        <Typography color="text.secondary">No products found</Typography>
+      )}
+
+      {!loading && !error && products.length > 0 && (
+        <Box sx={gridSx}>
+          {products.map((p) => {
+            const inCart = items.find((i) => i.productId === p._id);
+            return (
+              <ProductCard
+                key={p._id}
+                product={p}
+                inCartQty={inCart ? inCart.qty : 0}
+                onAddToCart={handleAdd}
+              />
+            );
+          })}
+        </Box>
+      )}
+
+      <Snackbar
+        open={Boolean(addedName)}
+        autoHideDuration={2000}
+        onClose={() => setAddedName("")}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
       >
-        {products.map((p) => {
-          const inCart = items.find((i) => i.productId === p._id);
-          return (
-            <ProductCard
-              key={p._id}
-              product={p}
-              inCartQty={inCart ? inCart.qty : 0}
-              onAddToCart={addToCart}
-            />
-          );
-        })}
-      </div>
-    </div>
+        <Alert severity="success" variant="filled" onClose={() => setAddedName("")}>
+          {addedName} added to cart
+        </Alert>
+      </Snackbar>
+    </Container>
   );
 }
