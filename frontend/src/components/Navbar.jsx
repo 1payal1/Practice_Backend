@@ -16,6 +16,7 @@ export default function Navbar() {
     <nav style={{ display: "flex", gap: 16, padding: 12, alignItems: "center" }}>
       <Link to="/">Products</Link>
       <Link to="/cart">Cart({totalItems})</Link>
+      <Link to="/orders">My Orders</Link>
       <div style={{ marginLeft: "auto", display: "flex", gap: 16, alignItems: "center" }}>
         {isLoggedIn ? (
           <>

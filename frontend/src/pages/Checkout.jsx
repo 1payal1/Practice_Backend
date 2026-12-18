@@ -72,6 +72,7 @@ export default function Checkout() {
         <p>Invoice number: <strong>{placedOrder.invoiceNumber}</strong></p>
         <p>Total: <strong>₹{placedOrder.totalAmount}</strong> (Cash on Delivery)</p>
         <Link to="/">Continue shopping</Link>
+        <Link to="/orders" style={{ marginLeft: 12 }}>View my orders</Link>
       </div>
     );
   }
