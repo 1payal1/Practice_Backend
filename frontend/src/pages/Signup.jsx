@@ -1,10 +1,28 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link as RouterLink } from "react-router-dom";
+import {
+  TextField,
+  Button,
+  Alert,
+  Box,
+  Link,
+  Typography,
+  InputAdornment,
+  IconButton,
+  CircularProgress,
+} from "@mui/material";
+import PersonIcon from "@mui/icons-material/Person";
+import EmailOutlinedIcon from "@mui/icons-material/EmailOutlined";
+import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
+import Visibility from "@mui/icons-material/Visibility";
+import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
+import AuthLayout from "../components/AuthLayout";
 
 export default function Signup() {
   const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
@@ -37,18 +55,100 @@ export default function Signup() {
   };
 
   return (
-    <div style={{ maxWidth: 360, margin: "40px auto" }}>
-      <h2>Signup</h2>
-      <form onSubmit={handleSubmit} style={{ display: "grid", gap: 12 }}>
-        <input name="name" placeholder="Name" value={form.name} onChange={handleChange} />
-        <input name="email" type="email" placeholder="Email" value={form.email} onChange={handleChange} />
-        <input name="password" type="password" placeholder="Password (min 6)" value={form.password} onChange={handleChange} />
-        {error && <p style={{ color: "red", margin: 0 }}>{error}</p>}
-        <button type="submit" disabled={loading}>
-          {loading ? "Creating account..." : "Signup"}
-        </button>
-      </form>
-      <p>Already have an account? <Link to="/login">Login</Link></p>
-    </div>
+    <AuthLayout title="Create your account" subtitle="Join us and start shopping">
+      <Box
+        component="form"
+        onSubmit={handleSubmit}
+        noValidate
+        sx={{ display: "grid", gap: 2.5 }}
+      >
+        <TextField
+          label="Name"
+          name="name"
+          value={form.name}
+          onChange={handleChange}
+          autoComplete="name"
+          fullWidth
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <PersonIcon color="action" />
+                </InputAdornment>
+              ),
+            },
+          }}
+        />
+
+        <TextField
+          label="Email"
+          name="email"
+          type="email"
+          value={form.email}
+          onChange={handleChange}
+          autoComplete="email"
+          fullWidth
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <EmailOutlinedIcon color="action" />
+                </InputAdornment>
+              ),
+            },
+          }}
+        />
+
+        <TextField
+          label="Password"
+          name="password"
+          type={showPassword ? "text" : "password"}
+          value={form.password}
+          onChange={handleChange}
+          helperText="At least 6 characters"
+          autoComplete="new-password"
+          fullWidth
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <LockOutlinedIcon color="action" />
+                </InputAdornment>
+              ),
+              endAdornment: (
+                <InputAdornment position="end">
+                  <IconButton
+                    edge="end"
+                    aria-label="toggle password visibility"
+                    onClick={() => setShowPassword((s) => !s)}
+                  >
+                    {showPassword ? <VisibilityOff /> : <Visibility />}
+                  </IconButton>
+                </InputAdornment>
+              ),
+            },
+          }}
+        />
+
+        {error && <Alert severity="error">{error}</Alert>}
+
+        <Button
+          type="submit"
+          variant="contained"
+          size="large"
+          disabled={loading}
+          sx={{ py: 1.4 }}
+        >
+          {loading ? <CircularProgress size={24} color="inherit" /> : "Signup"}
+        </Button>
+      </Box>
+
+      <Typography align="center" sx={{ mt: 3 }}>
+        Already have an account?{" "}
+        <Link component={RouterLink} to="/login" fontWeight={600}>
+          Login
+        </Link>
+      </Typography>
+    </AuthLayout>
   );
 }
