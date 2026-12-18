@@ -1,11 +1,58 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
+import {
+  Container,
+  Typography,
+  Paper,
+  Box,
+  TextField,
+  Button,
+  Alert,
+  Divider,
+  Stepper,
+  Step,
+  StepLabel,
+  InputAdornment,
+  CircularProgress,
+  Chip,
+} from "@mui/material";
+import { alpha } from "@mui/material/styles";
+import PersonIcon from "@mui/icons-material/Person";
+import PhoneIcon from "@mui/icons-material/Phone";
+import HomeIcon from "@mui/icons-material/Home";
+import LocationCityIcon from "@mui/icons-material/LocationCity";
+import PinDropIcon from "@mui/icons-material/PinDrop";
+import PaymentsIcon from "@mui/icons-material/Payments";
+import RadioButtonCheckedIcon from "@mui/icons-material/RadioButtonChecked";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import LockIcon from "@mui/icons-material/Lock";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import api from "../api/axios";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 
+const fields = [
+  { name: "fullName", label: "Full name", icon: PersonIcon },
+  { name: "phone", label: "Phone (10 digits)", icon: PhoneIcon, numeric: true, maxLength: 10 },
+  { name: "addressLine", label: "Address (house, street, area)", icon: HomeIcon, full: true },
+  { name: "city", label: "City", icon: LocationCityIcon },
+  { name: "pincode", label: "Pincode (6 digits)", icon: PinDropIcon, numeric: true, maxLength: 6 },
+];
+
+function CheckoutSteps({ active }) {
+  return (
+    <Stepper activeStep={active} alternativeLabel sx={{ mb: 4 }}>
+      {["Cart", "Address & payment", "Confirmation"].map((label) => (
+        <Step key={label}>
+          <StepLabel>{label}</StepLabel>
+        </Step>
+      ))}
+    </Stepper>
+  );
+}
+
 export default function Checkout() {
-  const { items, totalAmount, clearCart } = useCart();
+  const { items, totalItems, totalAmount, clearCart } = useCart();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -16,38 +63,44 @@ export default function Checkout() {
     city: "",
     pincode: "",
   });
+  const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [placedOrder, setPlacedOrder] = useState(null);
 
-  const handleChange = (e) =>
-    setAddress({ ...address, [e.target.name]: e.target.value });
+  const handleChange = (e, numeric) => {
+    const { name } = e.target;
+    const value = numeric ? e.target.value.replace(/\D/g, "") : e.target.value;
+    setAddress({ ...address, [name]: value });
+    if (fieldErrors[name]) setFieldErrors({ ...fieldErrors, [name]: "" });
+  };
 
   const validate = () => {
-    for (const [key, value] of Object.entries(address)) {
-      if (!value.trim()) return "Please fill all address fields";
-    }
-    if (!/^\d{10}$/.test(address.phone.trim())) {
-      return "Phone number must be 10 digits";
-    }
-    if (!/^\d{6}$/.test(address.pincode.trim())) {
-      return "Pincode must be 6 digits";
-    }
-    return "";
+    const errs = {};
+    if (!address.fullName.trim()) errs.fullName = "Enter your full name";
+    if (!/^\d{10}$/.test(address.phone.trim())) errs.phone = "Phone number must be 10 digits";
+    if (!address.addressLine.trim()) errs.addressLine = "Enter your address";
+    if (!address.city.trim()) errs.city = "Enter your city";
+    if (!/^\d{6}$/.test(address.pincode.trim())) errs.pincode = "Pincode must be 6 digits";
+    return errs;
   };
 
   const handlePlaceOrder = async (e) => {
     e.preventDefault();
     setError("");
 
-    const validationError = validate();
-    if (validationError) return setError(validationError);
+    const errs = validate();
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) return;
 
     try {
       setLoading(true);
+      const cleanAddress = Object.fromEntries(
+        Object.entries(address).map(([k, v]) => [k, v.trim()])
+      );
       const payload = {
         items: items.map((i) => ({ productId: i.productId, qty: i.qty })),
-        address,
+        address: cleanAddress,
       };
       const { data } = await api.post("/orders", payload);
       setPlacedOrder(data);
@@ -64,61 +117,273 @@ export default function Checkout() {
     }
   };
 
-  // Success screen (cart clear ho chuka hai, isliye ye check sabse pehle)
+  // ---------- Success screen (clearCart ke baad items khali ho jate hain, isliye pehle) ----------
   if (placedOrder) {
     return (
-      <div style={{ padding: 16, maxWidth: 500, margin: "40px auto" }}>
-        <h2>Order placed successfully 🎉</h2>
-        <p>Invoice number: <strong>{placedOrder.invoiceNumber}</strong></p>
-        <p>Total: <strong>₹{placedOrder.totalAmount}</strong> (Cash on Delivery)</p>
-        <Link to="/">Continue shopping</Link>
-        <Link to="/orders" style={{ marginLeft: 12 }}>View my orders</Link>
-      </div>
+      <Container maxWidth="sm" sx={{ py: 5 }}>
+        <CheckoutSteps active={3} />
+        <Paper sx={{ p: { xs: 3, sm: 5 }, textAlign: "center" }}>
+          <Box
+            sx={{
+              width: 100,
+              height: 100,
+              mx: "auto",
+              mb: 2,
+              borderRadius: "50%",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              bgcolor: (t) => alpha(t.palette.success.main, 0.12),
+            }}
+          >
+            <CheckCircleIcon color="success" sx={{ fontSize: 64 }} />
+          </Box>
+
+          <Typography variant="h5" fontWeight={700} gutterBottom>
+            Order placed successfully!
+          </Typography>
+          <Typography color="text.secondary" sx={{ mb: 3 }}>
+            Thank you for shopping with us.
+          </Typography>
+
+          <Box
+            sx={{
+              p: 2.5,
+              mb: 3,
+              borderRadius: 2,
+              textAlign: "left",
+              bgcolor: (t) => alpha(t.palette.primary.main, 0.05),
+            }}
+          >
+            <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
+              <Typography color="text.secondary">Invoice number</Typography>
+              <Typography fontWeight={700}>{placedOrder.invoiceNumber}</Typography>
+            </Box>
+            <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
+              <Typography color="text.secondary">Total amount</Typography>
+              <Typography fontWeight={700} color="primary">
+                ₹{placedOrder.totalAmount}
+              </Typography>
+            </Box>
+            <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
+              <Typography color="text.secondary">Payment</Typography>
+              <Typography>Cash on Delivery</Typography>
+            </Box>
+            <Box sx={{ display: "flex", justifyContent: "space-between", gap: 2 }}>
+              <Typography color="text.secondary">Delivering to</Typography>
+              <Typography align="right">
+                {placedOrder.address?.fullName}, {placedOrder.address?.city}
+              </Typography>
+            </Box>
+          </Box>
+
+          <Box sx={{ display: "flex", gap: 2, justifyContent: "center", flexWrap: "wrap" }}>
+            <Button variant="contained" size="large" component={RouterLink} to="/orders">
+              View my orders
+            </Button>
+            <Button variant="outlined" size="large" component={RouterLink} to="/">
+              Continue shopping
+            </Button>
+          </Box>
+        </Paper>
+      </Container>
     );
   }
 
+  // ---------- Empty cart ----------
   if (items.length === 0) {
     return (
-      <div style={{ padding: 16 }}>
-        <h2>Checkout</h2>
-        <p>Your cart is empty.</p>
-        <Link to="/">Go to products</Link>
-      </div>
+      <Container maxWidth="sm" sx={{ py: 10, textAlign: "center" }}>
+        <Typography variant="h5" fontWeight={700} gutterBottom>
+          Your cart is empty
+        </Typography>
+        <Typography color="text.secondary" sx={{ mb: 3 }}>
+          Add some products before checking out.
+        </Typography>
+        <Button variant="contained" size="large" component={RouterLink} to="/">
+          Go to products
+        </Button>
+      </Container>
     );
   }
 
+  // ---------- Checkout form ----------
   return (
-    <div style={{ padding: 16, maxWidth: 700, margin: "0 auto" }}>
-      <h2>Checkout</h2>
+    <Container maxWidth="lg" sx={{ py: 4 }}>
+      <CheckoutSteps active={1} />
 
-      <h3>Order summary</h3>
-      {items.map((i) => (
-        <div
-          key={i.productId}
-          style={{ display: "flex", justifyContent: "space-between", padding: "4px 0" }}
-        >
-          <span>{i.name} × {i.qty}</span>
-          <span>₹{i.price * i.qty}</span>
-        </div>
-      ))}
-      <h3 style={{ textAlign: "right" }}>Total: ₹{totalAmount}</h3>
+      <Box
+        sx={{
+          display: "grid",
+          gap: 3,
+          gridTemplateColumns: { xs: "1fr", md: "3fr 2fr" },
+          alignItems: "start",
+        }}
+      >
+        {/* Left: address + payment */}
+        <Box component="form" onSubmit={handlePlaceOrder} noValidate>
+          <Paper sx={{ p: 3, mb: 3 }}>
+            <Typography variant="h6" fontWeight={700} gutterBottom>
+              Delivery address
+            </Typography>
+            <Box
+              sx={{
+                display: "grid",
+                gap: 2.5,
+                mt: 2,
+                gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
+              }}
+            >
+              {fields.map((f) => {
+                const Icon = f.icon;
+                return (
+                  <TextField
+                    key={f.name}
+                    label={f.label}
+                    name={f.name}
+                    value={address[f.name]}
+                    onChange={(e) => handleChange(e, f.numeric)}
+                    error={Boolean(fieldErrors[f.name])}
+                    helperText={fieldErrors[f.name] || " "}
+                    fullWidth
+                    sx={{ gridColumn: f.full ? { sm: "1 / -1" } : "auto" }}
+                    slotProps={{
+                      input: {
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <Icon color="action" />
+                          </InputAdornment>
+                        ),
+                      },
+                      htmlInput: {
+                        maxLength: f.maxLength,
+                        inputMode: f.numeric ? "numeric" : undefined,
+                      },
+                    }}
+                  />
+                );
+              })}
+            </Box>
+          </Paper>
 
-      <h3>Delivery address</h3>
-      <form onSubmit={handlePlaceOrder} style={{ display: "grid", gap: 12 }}>
-        <input name="fullName" placeholder="Full name" value={address.fullName} onChange={handleChange} />
-        <input name="phone" placeholder="Phone (10 digits)" value={address.phone} onChange={handleChange} />
-        <input name="addressLine" placeholder="Address (house, street, area)" value={address.addressLine} onChange={handleChange} />
-        <input name="city" placeholder="City" value={address.city} onChange={handleChange} />
-        <input name="pincode" placeholder="Pincode (6 digits)" value={address.pincode} onChange={handleChange} />
+          <Paper sx={{ p: 3, mb: 3 }}>
+            <Typography variant="h6" fontWeight={700} gutterBottom>
+              Payment method
+            </Typography>
+            <Box
+              sx={{
+                mt: 2,
+                p: 2,
+                display: "flex",
+                alignItems: "center",
+                gap: 2,
+                borderRadius: 2,
+                border: "2px solid",
+                borderColor: "primary.main",
+                bgcolor: (t) => alpha(t.palette.primary.main, 0.05),
+              }}
+            >
+              <RadioButtonCheckedIcon color="primary" />
+              <PaymentsIcon color="primary" />
+              <Box>
+                <Typography fontWeight={600}>Cash on Delivery</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Pay when your order arrives
+                </Typography>
+              </Box>
+            </Box>
+          </Paper>
 
-        <p style={{ margin: 0 }}>Payment method: <strong>Cash on Delivery</strong></p>
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {error}
+            </Alert>
+          )}
 
-        {error && <p style={{ color: "red", margin: 0 }}>{error}</p>}
+          <Button
+            type="submit"
+            fullWidth
+            size="large"
+            variant="contained"
+            disabled={loading}
+            startIcon={loading ? null : <LockIcon />}
+            sx={{ py: 1.5 }}
+          >
+            {loading ? (
+              <CircularProgress size={24} color="inherit" />
+            ) : (
+              `Place Order • ₹${totalAmount}`
+            )}
+          </Button>
 
-        <button type="submit" disabled={loading}>
-          {loading ? "Placing order..." : "Place Order"}
-        </button>
-      </form>
-    </div>
+          <Button
+            fullWidth
+            component={RouterLink}
+            to="/cart"
+            startIcon={<ArrowBackIcon />}
+            sx={{ mt: 1 }}
+          >
+            Back to cart
+          </Button>
+        </Box>
+
+        {/* Right: order summary */}
+        <Paper sx={{ p: 3, position: { md: "sticky" }, top: { md: 88 } }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 2 }}>
+            <Typography variant="h6" fontWeight={700}>
+              Order summary
+            </Typography>
+            <Chip size="small" color="primary" label={totalItems} />
+          </Box>
+
+          {items.map((i) => (
+            <Box
+              key={i.productId}
+              sx={{ display: "flex", alignItems: "center", gap: 2, py: 1 }}
+            >
+              <Box
+                component="img"
+                src={i.image}
+                alt={i.name}
+                sx={{ width: 56, height: 56, objectFit: "cover", borderRadius: 1.5 }}
+              />
+              <Box sx={{ flex: 1 }}>
+                <Typography fontWeight={600} variant="body2">
+                  {i.name}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  ₹{i.price} × {i.qty}
+                </Typography>
+              </Box>
+              <Typography fontWeight={600}>₹{i.price * i.qty}</Typography>
+            </Box>
+          ))}
+
+          <Divider sx={{ my: 2 }} />
+
+          <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
+            <Typography color="text.secondary">Subtotal</Typography>
+            <Typography>₹{totalAmount}</Typography>
+          </Box>
+          <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
+            <Typography color="text.secondary">Delivery</Typography>
+            <Typography color="success.main" fontWeight={600}>
+              Free
+            </Typography>
+          </Box>
+
+          <Divider sx={{ my: 2 }} />
+
+          <Box sx={{ display: "flex", justifyContent: "space-between" }}>
+            <Typography variant="h6" fontWeight={700}>
+              Total
+            </Typography>
+            <Typography variant="h6" fontWeight={700} color="primary">
+              ₹{totalAmount}
+            </Typography>
+          </Box>
+        </Paper>
+      </Box>
+    </Container>
   );
 }
