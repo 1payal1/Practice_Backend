@@ -6,7 +6,11 @@ const connectDB = require("./config/db");
 const app = express();
 
 // Middlewares
-app.use(cors());
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL || "*",
+  })
+);
 app.use(express.json());
 
 // Test route
