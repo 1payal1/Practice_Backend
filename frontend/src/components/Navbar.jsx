@@ -10,17 +10,20 @@ import {
 } from "@mui/material";
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import StorefrontIcon from "@mui/icons-material/Storefront";
-import { useAuth } from "../context/AuthContext";
-import { useCart } from "../context/CartContext";
+import { useDispatch, useSelector } from "react-redux";
+import { logout, selectUser, selectIsLoggedIn } from "../store/authSlice";
+import { selectTotalItems } from "../store/cartSlice";
 
 export default function Navbar() {
-  const { user, isLoggedIn, logout } = useAuth();
-  const { totalItems } = useCart();
+  const dispatch = useDispatch();
+  const user = useSelector(selectUser);
+  const isLoggedIn = useSelector(selectIsLoggedIn);
+  const totalItems = useSelector(selectTotalItems);
   const navigate = useNavigate();
 
   const handleLogout = () => {
-    logout();
-    navigate("/login");
+  dispatch(logout());
+  navigate("/login"); 
   };
 
   return (

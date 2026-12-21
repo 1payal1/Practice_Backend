@@ -28,8 +28,14 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import LockIcon from "@mui/icons-material/Lock";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import api from "../api/axios";
-import { useCart } from "../context/CartContext";
-import { useAuth } from "../context/AuthContext";
+import { useDispatch, useSelector } from "react-redux";
+import {
+  clearCart,
+  selectCartItems,
+  selectTotalItems,
+  selectTotalAmount,
+} from "../store/cartSlice";
+import { logout, selectUser } from "../store/authSlice";
 
 const fields = [
   { name: "fullName", label: "Full name", icon: PersonIcon },
@@ -52,8 +58,11 @@ function CheckoutSteps({ active }) {
 }
 
 export default function Checkout() {
-  const { items, totalItems, totalAmount, clearCart } = useCart();
-  const { user, logout } = useAuth();
+  const dispatch = useDispatch();
+  const items = useSelector(selectCartItems);
+  const totalItems = useSelector(selectTotalItems);
+  const totalAmount = useSelector(selectTotalAmount);
+  const user = useSelector(selectUser);
   const navigate = useNavigate();
 
   const [address, setAddress] = useState({
@@ -104,11 +113,11 @@ export default function Checkout() {
       };
       const { data } = await api.post("/orders", payload);
       setPlacedOrder(data);
-      clearCart();
+      dispatch(clearCart());
     } catch (err) {
       // Token expire / invalid hua toh dobara login karwao
       if (err.response?.status === 401) {
-        logout();
+        dispatch(logout());
         return navigate("/login", { state: { from: "/checkout" } });
       }
       setError(err.response?.data?.message || "Could not place order");

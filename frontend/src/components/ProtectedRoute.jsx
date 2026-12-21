@@ -1,8 +1,9 @@
 import { Navigate, useLocation } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useSelector } from "react-redux";
+import { selectIsLoggedIn } from "../store/authSlice";
 
 export default function ProtectedRoute({ children }) {
-  const { isLoggedIn } = useAuth();
+  const isLoggedIn = useSelector(selectIsLoggedIn);
   const location = useLocation();
 
   if (!isLoggedIn) {

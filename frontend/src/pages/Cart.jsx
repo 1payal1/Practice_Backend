@@ -16,11 +16,21 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import { useCart } from "../context/CartContext";
+import { useDispatch, useSelector } from "react-redux";
+import {
+  increaseQty,
+  decreaseQty,
+  removeItem,
+  selectCartItems,
+  selectTotalItems,
+  selectTotalAmount,
+} from "../store/cartSlice";
 
 export default function Cart() {
-  const { items, increaseQty, decreaseQty, removeItem, totalItems, totalAmount } =
-    useCart();
+  const dispatch = useDispatch();
+  const items = useSelector(selectCartItems);
+  const totalItems = useSelector(selectTotalItems);
+  const totalAmount = useSelector(selectTotalAmount);
 
   // ---------- Empty state ----------
   if (items.length === 0) {
@@ -121,7 +131,7 @@ export default function Cart() {
               >
                 <IconButton
                   size="small"
-                  onClick={() => decreaseQty(item.productId)}
+                  onClick={() => dispatch(decreaseQty(item.productId))}
                   disabled={item.qty <= 1}
                   aria-label="decrease quantity"
                 >
@@ -132,7 +142,7 @@ export default function Cart() {
                 </Typography>
                 <IconButton
                   size="small"
-                  onClick={() => increaseQty(item.productId)}
+                  onClick={() => dispatch(increaseQty(item.productId))}
                   disabled={item.qty >= item.stock}
                   aria-label="increase quantity"
                 >
@@ -146,7 +156,7 @@ export default function Cart() {
 
               <IconButton
                 color="error"
-                onClick={() => removeItem(item.productId)}
+                onClick={() => dispatch(removeItem(item.productId))}
                 aria-label="remove item"
               >
                 <DeleteIcon />

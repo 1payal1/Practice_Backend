@@ -28,7 +28,8 @@ import CancelIcon from "@mui/icons-material/Cancel";
 import ShoppingBagIcon from "@mui/icons-material/ShoppingBag";
 import PaymentsIcon from "@mui/icons-material/Payments";
 import api from "../api/axios";
-import { useAuth } from "../context/AuthContext";
+import { useDispatch } from "react-redux";
+import { logout } from "../store/authSlice";
 
 const formatDate = (d) =>
   new Date(d).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
@@ -41,13 +42,13 @@ export default function Orders() {
   const [cancellingId, setCancellingId] = useState(null);
   const [confirmId, setConfirmId] = useState(null);
   const [tab, setTab] = useState("all");
-  const { logout } = useAuth();
+  const dispatch = useDispatch();
   const navigate = useNavigate();
 
   // Token expire hua toh dobara login karwao
   const handleAuthError = (err) => {
     if (err.response?.status === 401) {
-      logout();
+      dispatch(logout());   
       navigate("/login", { state: { from: "/orders" } });
       return true;
     }
