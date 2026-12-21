@@ -17,7 +17,8 @@ import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import api from "../api/axios";
-import { useAuth } from "../context/AuthContext";
+import { useDispatch } from "react-redux";
+import { loginSuccess } from "../store/authSlice";
 import AuthLayout from "../components/AuthLayout";
 
 export default function Signup() {
@@ -25,7 +26,7 @@ export default function Signup() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const dispatch = useDispatch();
   const navigate = useNavigate();
 
   const handleChange = (e) =>
@@ -45,7 +46,7 @@ export default function Signup() {
     try {
       setLoading(true);
       const { data } = await api.post("/auth/signup", form);
-      login(data.user, data.token);
+      dispatch(loginSuccess({ user: data.user, token: data.token }));
       navigate("/");
     } catch (err) {
       setError(err.response?.data?.message || "Something went wrong");

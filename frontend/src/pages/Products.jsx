@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Container, Typography, Box, Skeleton, Alert, Snackbar } from "@mui/material";
 import api from "../api/axios";
 import ProductCard from "../components/ProductCard";
-import { useCart } from "../context/CartContext";
+import { useDispatch, useSelector } from "react-redux";
+import { addToCart, selectCartItems } from "../store/cartSlice";
 
 const gridSx = {
   display: "grid",
@@ -20,7 +21,8 @@ export default function Products() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [addedName, setAddedName] = useState("");
-  const { items, addToCart } = useCart();
+  const dispatch = useDispatch();
+  const items = useSelector(selectCartItems);
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -37,7 +39,7 @@ export default function Products() {
   }, []);
 
   const handleAdd = (product) => {
-    addToCart(product);
+    dispatch(addToCart(product));
     setAddedName(product.name);
   };
 
