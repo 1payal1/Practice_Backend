@@ -1,4 +1,5 @@
 # MyShop: MERN E-Commerce App
+[![CI](https://github.com/1payal1/Practice_Backend/actions/workflows/ci.yml/badge.svg)](https://github.com/1payal1/Practice_Backend/actions/workflows/ci.yml)
 
 A full-stack e-commerce web app built with the MERN stack. Users can sign up, browse products, manage a cart, place Cash-on-Delivery orders, and cancel them. Stock is deducted safely on order and restored on cancellation.
 
