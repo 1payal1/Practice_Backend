@@ -30,6 +30,7 @@ import PaymentsIcon from "@mui/icons-material/Payments";
 import api from "../api/axios";
 import { useDispatch } from "react-redux";
 import { logout } from "../store/authSlice";
+import DownloadIcon from "@mui/icons-material/Download";
 
 const formatDate = (d) =>
   new Date(d).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
@@ -44,6 +45,7 @@ export default function Orders() {
   const [tab, setTab] = useState("all");
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const [downloadingId, setDownloadingId] = useState(null);
 
   // Token expire hua toh dobara login karwao
   const handleAuthError = (err) => {
@@ -86,6 +88,31 @@ export default function Orders() {
       setCancellingId(null);
     }
   };
+
+  const handleDownloadInvoice = async (order) => {
+  setActionError("");
+  setDownloadingId(order._id);
+  try {
+    const res = await api.get(`/orders/${order._id}/invoice`, {
+      responseType: "blob",
+    });
+    const url = window.URL.createObjectURL(
+      new Blob([res.data], { type: "application/pdf" })
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${order.invoiceNumber}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  } catch (err) {
+    if (handleAuthError(err)) return;
+    setActionError("Could not download invoice");
+  } finally {
+    setDownloadingId(null);
+  }
+};
 
   const placedCount = orders.filter((o) => o.status === "Placed").length;
   const cancelledCount = orders.filter((o) => o.status === "Cancelled").length;
@@ -283,15 +310,25 @@ export default function Orders() {
                         </Typography>
                       )
                     ) : (
-                      <Button
-                        color="error"
-                        variant="outlined"
-                        onClick={() => setConfirmId(order._id)}
-                        disabled={cancellingId === order._id}
-                      >
-                        {cancellingId === order._id ? "Cancelling..." : "Cancel Order"}
-                      </Button>
-                    )}
+                        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+                          <Button
+                            variant="outlined"
+                            startIcon={<DownloadIcon />}
+                            onClick={() => handleDownloadInvoice(order)}
+                            disabled={downloadingId === order._id}
+                          >
+                            {downloadingId === order._id ? "Preparing..." : "Invoice"}
+                          </Button>
+                          <Button
+                            color="error"
+                            variant="outlined"
+                            onClick={() => setConfirmId(order._id)}
+                            disabled={cancellingId === order._id}
+                          >
+                            {cancellingId === order._id ? "Cancelling..." : "Cancel Order"}
+                          </Button>
+                        </Box>
+                      )}
                   </Box>
                 </Box>
               </Paper>
