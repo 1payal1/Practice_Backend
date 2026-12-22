@@ -14,7 +14,6 @@ const mongoose = require("mongoose");
 const Product = require("../models/Product");
 const Order = require("../models/Order");
 const { protect } = require("../middleware/authMiddleware");
-const PDFDocument = require("pdfkit");
 
 // Custom error taaki sahi status code bhej sakein
 class OrderError extends Error {
@@ -218,6 +217,7 @@ const cancelOrder = async (req, res) => {
 // GET /api/orders/:id/invoice   (protected, sirf owner ko)
 const downloadInvoice = async (req, res) => {
   try {
+    const PDFDocument = require("pdfkit");
     const { id } = req.params;
 
     if (!mongoose.isValidObjectId(id)) {
