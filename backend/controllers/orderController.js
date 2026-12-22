@@ -14,6 +14,7 @@ const mongoose = require("mongoose");
 const Product = require("../models/Product");
 const Order = require("../models/Order");
 const { protect } = require("../middleware/authMiddleware");
+const PDFDocument = require("pdfkit");
 
 // Custom error taaki sahi status code bhej sakein
 class OrderError extends Error {
@@ -214,5 +215,104 @@ const cancelOrder = async (req, res) => {
   }
 };
 
-module.exports = { placeOrder, getMyOrders, getOrderById, cancelOrder };
+// GET /api/orders/:id/invoice   (protected, sirf owner ko)
+const downloadInvoice = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(404).json({ message: "Order not found" });
+    }
+
+    // user bhi filter me hai, toh dusre ka invoice nahi milega
+    const order = await Order.findOne({ _id: id, user: req.user._id });
+    if (!order) {
+      return res.status(404).json({ message: "Order not found" });
+    }
+    if (order.status === "Cancelled") {
+      return res
+        .status(409)
+        .json({ message: "Invoice is not available for cancelled orders" });
+    }
+
+    const doc = new PDFDocument({ margin: 50 });
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${order.invoiceNumber}.pdf"`
+    );
+    doc.pipe(res);
+
+    // ---- Header ----
+    doc.fontSize(22).font("Helvetica-Bold").text("INVOICE", 50, 50);
+    doc
+      .fontSize(10)
+      .font("Helvetica")
+      .fillColor("#555")
+      .text(`Invoice No: ${order.invoiceNumber}`, 50, 85)
+      .text(`Date: ${new Date(order.createdAt).toLocaleDateString("en-IN")}`, 50, 100)
+      .text("Payment: Cash on Delivery", 50, 115);
+
+    // ---- Bill to ----
+    const a = order.address;
+    doc.fillColor("#000").fontSize(12).font("Helvetica-Bold").text("Bill to:", 50, 150);
+    doc
+      .fontSize(10)
+      .font("Helvetica")
+      .text(a.fullName, 50, 168)
+      .text(a.addressLine)
+      .text(`${a.city} - ${a.pincode}`)
+      .text(`Phone: ${a.phone}`);
+
+    // ---- Items table ----
+    let y = 250;
+    doc.font("Helvetica-Bold").fontSize(10);
+    doc.text("Item", 50, y);
+    doc.text("Price", 300, y, { width: 70, align: "right" });
+    doc.text("Qty", 380, y, { width: 40, align: "right" });
+    doc.text("Amount", 430, y, { width: 110, align: "right" });
+    doc.moveTo(50, y + 15).lineTo(540, y + 15).stroke();
+
+    doc.font("Helvetica");
+    y += 25;
+    for (const item of order.items) {
+      if (y > 700) {
+        doc.addPage();
+        y = 50;
+      }
+      doc.text(item.name, 50, y, { width: 240 });
+      doc.text(`Rs. ${item.price}`, 300, y, { width: 70, align: "right" });
+      doc.text(String(item.qty), 380, y, { width: 40, align: "right" });
+      doc.text(`Rs. ${item.price * item.qty}`, 430, y, { width: 110, align: "right" });
+      y += 20;
+    }
+
+    // ---- Total ----
+    doc.moveTo(50, y + 5).lineTo(540, y + 5).stroke();
+    doc
+      .font("Helvetica-Bold")
+      .fontSize(12)
+      .text(`Total: Rs. ${order.totalAmount}`, 300, y + 15, {
+        width: 240,
+        align: "right",
+      });
+
+    doc
+      .font("Helvetica")
+      .fontSize(9)
+      .fillColor("#777")
+      .text("Thank you for shopping with us!", 50, y + 60);
+
+    doc.end();
+  } catch (error) {
+    console.error("Invoice error:", error.message);
+    if (!res.headersSent) {
+      res.status(500).json({ message: "Could not generate invoice" });
+    } else {
+      res.end();
+    }
+  }
+};
+
+module.exports = { placeOrder, getMyOrders, getOrderById, cancelOrder,downloadInvoice };
 
