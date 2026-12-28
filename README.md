@@ -111,6 +111,18 @@ npm run dev
 
 The app runs at `http://localhost:5173`.
 
+## Testing
+
+Run the backend baseline tests from the backend directory:
+
+```bash
+npm test
+```
+
+The tests cover the health endpoint, authentication controllers and middleware,
+product loading, order placement, stock deduction, ownership checks,
+cancellation, and invoice availability.
+
 ## API Endpoints
 
 | Method | Endpoint | Auth | Description |
