@@ -110,6 +110,7 @@ describe("orderController", () => {
           address: validAddress,
           totalAmount: 1497,
           paymentMethod: "COD",
+          paymentStatus: "Pending",
           status: "Placed",
         },
       ],
