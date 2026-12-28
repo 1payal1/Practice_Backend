@@ -294,7 +294,11 @@ export default function Orders() {
                     <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
                       <Chip
                         icon={<PaymentsIcon />}
-                        label="Cash on Delivery"
+                        label={
+                          order.paymentMethod === "RAZORPAY"
+                            ? `Razorpay • ${order.paymentStatus}`
+                            : "Cash on Delivery"
+                        }
                         size="small"
                         variant="outlined"
                       />

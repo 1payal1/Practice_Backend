@@ -15,6 +15,9 @@ import {
   InputAdornment,
   CircularProgress,
   Chip,
+  Radio,
+  RadioGroup,
+  FormControlLabel,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import PersonIcon from "@mui/icons-material/Person";
@@ -23,7 +26,6 @@ import HomeIcon from "@mui/icons-material/Home";
 import LocationCityIcon from "@mui/icons-material/LocationCity";
 import PinDropIcon from "@mui/icons-material/PinDrop";
 import PaymentsIcon from "@mui/icons-material/Payments";
-import RadioButtonCheckedIcon from "@mui/icons-material/RadioButtonChecked";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import LockIcon from "@mui/icons-material/Lock";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
@@ -76,6 +78,7 @@ export default function Checkout() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [placedOrder, setPlacedOrder] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState("COD");
 
   const handleChange = (e, numeric) => {
     const { name } = e.target;
@@ -111,9 +114,67 @@ export default function Checkout() {
         items: items.map((i) => ({ productId: i.productId, qty: i.qty })),
         address: cleanAddress,
       };
-      const { data } = await api.post("/orders", payload);
-      setPlacedOrder(data);
-      dispatch(clearCart());
+
+      if (paymentMethod === "COD") {
+        const { data } = await api.post("/orders", payload);
+        setPlacedOrder(data);
+        dispatch(clearCart());
+        return;
+      }
+
+      const { data: paymentOrder } = await api.post(
+        "/payments/create-order",
+        payload
+      );
+
+      if (!window.Razorpay) {
+        throw new Error("Razorpay checkout could not be loaded");
+      }
+
+      const razorpay = new window.Razorpay({
+        key: paymentOrder.keyId,
+        amount: paymentOrder.amount,
+        currency: paymentOrder.currency,
+        name: "MyShop",
+        description: "Order payment",
+        order_id: paymentOrder.providerOrderId,
+        prefill: {
+          name: cleanAddress.fullName,
+          email: user?.email,
+          contact: cleanAddress.phone,
+        },
+        theme: { color: "#4F46E5" },
+        handler: async (response) => {
+          try {
+            const { data } = await api.post("/payments/verify", {
+              providerOrderId: paymentOrder.providerOrderId,
+              providerPaymentId: response.razorpay_payment_id,
+              signature: response.razorpay_signature,
+            });
+            setPlacedOrder(data);
+            dispatch(clearCart());
+          } catch (err) {
+            setError(
+              err.response?.data?.message ||
+                "Payment was received but the order could not be confirmed"
+            );
+          } finally {
+            setLoading(false);
+          }
+        },
+        modal: {
+          ondismiss: () => setLoading(false),
+        },
+      });
+
+      razorpay.on("payment.failed", (response) => {
+        setError(
+          response.error?.description ||
+            "Payment failed. Please try again."
+        );
+        setLoading(false);
+      });
+      razorpay.open();
     } catch (err) {
       // Token expire / invalid hua toh dobara login karwao
       if (err.response?.status === 401) {
@@ -176,7 +237,11 @@ export default function Checkout() {
             </Box>
             <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
               <Typography color="text.secondary">Payment</Typography>
-              <Typography>Cash on Delivery</Typography>
+              <Typography>
+                {placedOrder.paymentMethod === "RAZORPAY"
+                  ? "Razorpay (Paid)"
+                  : "Cash on Delivery"}
+              </Typography>
             </Box>
             <Box sx={{ display: "flex", justifyContent: "space-between", gap: 2 }}>
               <Typography color="text.secondary">Delivering to</Typography>
@@ -279,28 +344,72 @@ export default function Checkout() {
             <Typography variant="h6" fontWeight={700} gutterBottom>
               Payment method
             </Typography>
-            <Box
-              sx={{
-                mt: 2,
-                p: 2,
-                display: "flex",
-                alignItems: "center",
-                gap: 2,
-                borderRadius: 2,
-                border: "2px solid",
-                borderColor: "primary.main",
-                bgcolor: (t) => alpha(t.palette.primary.main, 0.05),
-              }}
+            <RadioGroup
+              value={paymentMethod}
+              onChange={(event) => setPaymentMethod(event.target.value)}
+              sx={{ mt: 2, display: "grid", gap: 2 }}
             >
-              <RadioButtonCheckedIcon color="primary" />
-              <PaymentsIcon color="primary" />
-              <Box>
-                <Typography fontWeight={600}>Cash on Delivery</Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Pay when your order arrives
-                </Typography>
-              </Box>
-            </Box>
+              <FormControlLabel
+                value="COD"
+                control={<Radio />}
+                sx={{
+                  m: 0,
+                  p: 2,
+                  borderRadius: 2,
+                  border: "2px solid",
+                  borderColor:
+                    paymentMethod === "COD" ? "primary.main" : "divider",
+                  bgcolor: (t) =>
+                    paymentMethod === "COD"
+                      ? alpha(t.palette.primary.main, 0.05)
+                      : "transparent",
+                }}
+                label={
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                    <PaymentsIcon color="primary" />
+                    <Box>
+                      <Typography fontWeight={600}>
+                        Cash on Delivery
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        Pay when your order arrives
+                      </Typography>
+                    </Box>
+                  </Box>
+                }
+              />
+              <FormControlLabel
+                value="RAZORPAY"
+                control={<Radio />}
+                sx={{
+                  m: 0,
+                  p: 2,
+                  borderRadius: 2,
+                  border: "2px solid",
+                  borderColor:
+                    paymentMethod === "RAZORPAY"
+                      ? "primary.main"
+                      : "divider",
+                  bgcolor: (t) =>
+                    paymentMethod === "RAZORPAY"
+                      ? alpha(t.palette.primary.main, 0.05)
+                      : "transparent",
+                }}
+                label={
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                    <LockIcon color="primary" />
+                    <Box>
+                      <Typography fontWeight={600}>
+                        Pay online with Razorpay
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        UPI, cards, netbanking, and wallets
+                      </Typography>
+                    </Box>
+                  </Box>
+                }
+              />
+            </RadioGroup>
           </Paper>
 
           {error && (
@@ -321,7 +430,9 @@ export default function Checkout() {
             {loading ? (
               <CircularProgress size={24} color="inherit" />
             ) : (
-              `Place Order • ₹${totalAmount}`
+              paymentMethod === "RAZORPAY"
+                ? `Pay ₹${totalAmount}`
+                : `Place Order • ₹${totalAmount}`
             )}
           </Button>
 

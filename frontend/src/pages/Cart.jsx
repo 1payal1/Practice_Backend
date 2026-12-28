@@ -185,7 +185,7 @@ export default function Cart() {
           </Box>
           <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1.5 }}>
             <Typography color="text.secondary">Payment</Typography>
-            <Typography>Cash on Delivery</Typography>
+            <Typography>Choose at checkout</Typography>
           </Box>
 
           <Divider sx={{ my: 2 }} />
