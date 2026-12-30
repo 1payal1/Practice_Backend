@@ -10,9 +10,10 @@ jest.mock("../models/Order", () => ({
 }));
 jest.mock("../services/orderService", () => {
   class OrderError extends Error {
-    constructor(message, statusCode = 400) {
+    constructor(message, statusCode = 400, code = null) {
       super(message);
       this.statusCode = statusCode;
+      this.code = code;
     }
   }
 
@@ -200,6 +201,102 @@ describe("paymentController", () => {
     expect(session.endSession).toHaveBeenCalledTimes(1);
   });
 
+  test("verifyPayment rejects a payment whose provider details do not match", async () => {
+    const req = {
+      user: { _id: USER_ID },
+      body: {
+        providerOrderId: PROVIDER_ORDER_ID,
+        providerPaymentId: PROVIDER_PAYMENT_ID,
+        signature: "valid",
+      },
+    };
+    const res = createResponse();
+    const intent = {
+      user: USER_ID,
+      amount: 998,
+      status: "Created",
+    };
+
+    razorpayService.verifyCheckoutSignature.mockReturnValue(true);
+    PaymentIntent.findOne.mockResolvedValue(intent);
+    razorpayService.fetchPayment.mockResolvedValue({
+      status: "captured",
+      order_id: PROVIDER_ORDER_ID,
+      amount: 99900,
+      currency: "INR",
+    });
+
+    await verifyPayment(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({
+      message: "Payment verification failed",
+    });
+    expect(orderService.createOrderInTransaction).not.toHaveBeenCalled();
+  });
+
+  test("verifyPayment refunds a captured payment when stock becomes unavailable", async () => {
+    const req = {
+      user: { _id: USER_ID },
+      body: {
+        providerOrderId: PROVIDER_ORDER_ID,
+        providerPaymentId: PROVIDER_PAYMENT_ID,
+        signature: "valid",
+      },
+    };
+    const res = createResponse();
+    const intent = {
+      user: USER_ID,
+      amount: 998,
+      status: "Created",
+    };
+    const stockError = new orderService.OrderError(
+      "Not enough stock",
+      409,
+      "STOCK_UNAVAILABLE"
+    );
+
+    razorpayService.verifyCheckoutSignature.mockReturnValue(true);
+    PaymentIntent.findOne
+      .mockResolvedValueOnce(intent)
+      .mockReturnValueOnce({
+        session: jest.fn().mockResolvedValue(intent),
+      })
+      .mockResolvedValueOnce(intent);
+    razorpayService.fetchPayment.mockResolvedValue({
+      status: "captured",
+      order_id: PROVIDER_ORDER_ID,
+      amount: 99800,
+      currency: "INR",
+    });
+    PaymentIntent.findOneAndUpdate.mockResolvedValue({
+      ...intent,
+      status: "Processing",
+    });
+    orderService.createOrderInTransaction.mockRejectedValue(stockError);
+    razorpayService.refundPayment.mockResolvedValue({ id: "rfnd_test" });
+
+    await verifyPayment(req, res);
+
+    expect(razorpayService.refundPayment).toHaveBeenCalledWith({
+      providerPaymentId: PROVIDER_PAYMENT_ID,
+      amount: 998,
+    });
+    expect(PaymentIntent.updateOne).toHaveBeenCalledWith(
+      { providerOrderId: PROVIDER_ORDER_ID },
+      {
+        status: "Refunded",
+        providerPaymentId: PROVIDER_PAYMENT_ID,
+        providerRefundId: "rfnd_test",
+      }
+    );
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith({
+      message:
+        "Payment was received, but stock changed. A refund has been initiated",
+    });
+  });
+
   test("webhook rejects an invalid signature", async () => {
     const req = {
       headers: { "x-razorpay-signature": "invalid" },
@@ -253,6 +350,89 @@ describe("paymentController", () => {
     expect(res.json).toHaveBeenCalledWith({ received: true });
   });
 
+  test("webhook captured event does not recreate a paid order", async () => {
+    const req = {
+      headers: { "x-razorpay-signature": "valid" },
+      body: Buffer.from(
+        JSON.stringify({
+          event: "payment.captured",
+          payload: {
+            payment: {
+              entity: {
+                id: PROVIDER_PAYMENT_ID,
+                order_id: PROVIDER_ORDER_ID,
+                amount: 99800,
+                currency: "INR",
+              },
+            },
+          },
+        })
+      ),
+    };
+    const res = createResponse();
+    razorpayService.verifyWebhookSignature.mockReturnValue(true);
+    PaymentIntent.findOne.mockResolvedValue({
+      user: USER_ID,
+      amount: 998,
+      status: "Paid",
+      order: "order-id",
+    });
+
+    await webhook(req, res);
+
+    expect(PaymentIntent.findOneAndUpdate).not.toHaveBeenCalled();
+    expect(orderService.createOrderInTransaction).not.toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith({ received: true });
+  });
+
+  test("webhook captured event processes a payment once", async () => {
+    const req = {
+      headers: { "x-razorpay-signature": "valid" },
+      body: Buffer.from(
+        JSON.stringify({
+          event: "payment.captured",
+          payload: {
+            payment: {
+              entity: {
+                id: PROVIDER_PAYMENT_ID,
+                order_id: PROVIDER_ORDER_ID,
+                amount: 99800,
+                currency: "INR",
+              },
+            },
+          },
+        })
+      ),
+    };
+    const res = createResponse();
+    const intent = {
+      user: USER_ID,
+      amount: 998,
+      status: "Created",
+      items: [{ product: "507f1f77bcf86cd799439011", qty: 2 }],
+      address: { fullName: "Payal" },
+    };
+    const order = { _id: "order-id", totalAmount: 998 };
+
+    razorpayService.verifyWebhookSignature.mockReturnValue(true);
+    PaymentIntent.findOne
+      .mockResolvedValueOnce(intent)
+      .mockReturnValueOnce({
+        session: jest.fn().mockResolvedValue(intent),
+      });
+    PaymentIntent.findOneAndUpdate.mockResolvedValue({
+      ...intent,
+      status: "Processing",
+    });
+    orderService.createOrderInTransaction.mockResolvedValue(order);
+
+    await webhook(req, res);
+
+    expect(PaymentIntent.findOneAndUpdate).toHaveBeenCalledTimes(1);
+    expect(orderService.createOrderInTransaction).toHaveBeenCalledTimes(1);
+    expect(res.json).toHaveBeenCalledWith({ received: true });
+  });
+
   test("refundForCancelledOrder updates payment and intent records", async () => {
     const order = {
       _id: "order-id",
@@ -287,5 +467,33 @@ describe("paymentController", () => {
       }
     );
     expect(order.paymentStatus).toBe("Refunded");
+  });
+
+  test("refundForCancelledOrder records refund pending when provider refund fails", async () => {
+    const order = {
+      _id: "order-id",
+      paymentMethod: "RAZORPAY",
+      paymentStatus: "Paid",
+      providerOrderId: PROVIDER_ORDER_ID,
+      providerPaymentId: PROVIDER_PAYMENT_ID,
+      totalAmount: 998,
+    };
+    razorpayService.refundPayment.mockRejectedValue(
+      new Error("Razorpay unavailable")
+    );
+
+    await expect(refundForCancelledOrder(order)).rejects.toThrow(
+      "Razorpay unavailable"
+    );
+
+    expect(Order.updateOne).toHaveBeenCalledWith(
+      { _id: "order-id" },
+      { paymentStatus: "RefundPending" }
+    );
+    expect(PaymentIntent.updateOne).toHaveBeenCalledWith(
+      { providerOrderId: PROVIDER_ORDER_ID },
+      { status: "RefundPending" }
+    );
+    expect(order.paymentStatus).toBe("RefundPending");
   });
 });
