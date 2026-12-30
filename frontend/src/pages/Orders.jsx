@@ -83,6 +83,19 @@ export default function Orders() {
       setOrders((prev) => prev.map((o) => (o._id === orderId ? data : o)));
     } catch (err) {
       if (handleAuthError(err)) return;
+      if (err.response?.status === 502 && err.response?.data?.order) {
+        const cancelledOrder = err.response.data.order;
+        setOrders((prev) =>
+          prev.map((order) =>
+            order._id === orderId ? cancelledOrder : order
+          )
+        );
+        setActionError(
+          err.response.data.message ||
+            "Order cancelled, but refund is pending"
+        );
+        return;
+      }
       setActionError(err.response?.data?.message || "Could not cancel order");
     } finally {
       setCancellingId(null);
