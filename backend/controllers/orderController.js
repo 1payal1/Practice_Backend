@@ -144,7 +144,7 @@ const cancelOrder = async (req, res) => {
       try {
         await refundForCancelledOrder(cancelledOrder);
       } catch (error) {
-        console.error("Refund error:", error.message);
+        console.error("Refund error:", error);
         return res.status(502).json({
           message: "Order cancelled, but refund is pending",
           order: cancelledOrder,
@@ -168,7 +168,7 @@ const cancelOrder = async (req, res) => {
             await refundForCancelledOrder(existing);
             return res.json(existing);
           } catch (refundError) {
-            console.error("Refund retry error:", refundError.message);
+            console.error("Refund retry error:", refundError);
             return res.status(502).json({
               message: "Order is cancelled, but refund is pending",
             });
